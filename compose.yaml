@@ -1,0 +1,49 @@
+services:
+  localmcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: klarkxy/local-mcp:0.2.11-local
+    container_name: localmcp-local
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      NODE_ENV: production
+      HOME: /data/home
+      LOCALMCP_RUNTIME_DIR: /data/runtime
+      LOCAL_CONTROL_ROOTS: /data/workspace
+      DOTENV_CONFIG_PATH: /data/.env
+      PORT: "30798"
+      # Inside the container the server must listen on all interfaces so Docker
+      # can forward the published host port. The host publish is loopback-only.
+      HOST: "0.0.0.0"
+      CONNECTION_MODE: tunnel
+      TUNNEL_MODE: local
+      ALLOW_WRITES: "0"
+      ALLOW_SHELL: "0"
+      ALLOW_UNSAFE_SHELL: "0"
+      ALLOW_SCREENSHOT: "0"
+      ALLOW_OPEN: "0"
+      ALLOW_GUI: "0"
+      ALLOW_APPLESCRIPT: "0"
+      ALLOW_AGENTS: "0"
+    ports:
+      # Loopback-only publish; never use a bare port or 0.0.0.0.
+      - "127.0.0.1:${LOCALMCP_PORT:-30798}:30798"
+    volumes:
+      # Only the dedicated data directory is mounted.
+      - "${LOCALMCP_DATA_DIR:-./.localmcp-data}:/data"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:30798/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
